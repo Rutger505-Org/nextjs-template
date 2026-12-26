@@ -28,7 +28,7 @@ Bun, Next.js App Router (`output: "standalone"`), tRPC + React Query, Drizzle on
 - `src/trpc/server.ts`: `api` + `HydrateClient` for server components. `src/trpc/react.tsx`: client `api`, `TRPCReactProvider`, `RouterInputs`/`RouterOutputs`. `src/trpc/query-client.ts`: 30 s staleTime, query/mutation errors → `sendDiscordMessage`.
 - `src/server/auth.ts`: `auth` (email+password, magic link with `disableSignUp`), mail over nodemailer with `secure: true` (port 465). `src/client/auth.ts`: `signIn`, `signUp`, `signOut`, `useSession`.
 - `src/server/discord.ts` `sendDiscordMessage`: webhook on `DISCORD_WEBHOOK_URL`.
-- `src/app/`: `layout.tsx`, `page.tsx` (demo), `sign-in/`, `sign-up/`, `_components/`; API routes `api/auth/[...all]`, `api/trpc/[trpc]`.
+- `src/app/`: `layout.tsx`, `page.tsx` (demo), `sign-in/`, `sign-up/`, `_components/`; API routes `api/auth/[...all]`, `api/trpc/[trpc]`, `api/health` (readiness probe: env + database).
 - `src/components/ui/`: shadcn components; theme tokens in `src/app/globals.css` (no `tailwind.config`).
 - `Dockerfile`: builder + production stage; the latter pins its own `drizzle-kit`/`drizzle-orm`/`@libsql/client` for the migration.
 - `deploy/main.tf`: namespace, ConfigMap + Secret (hash annotations force a restart), migrate init container, Deployment, PVC, Service, Ingress, cert, noindex middleware on previews. Inputs `deploy/variables.tf`.
@@ -65,13 +65,13 @@ Bun, Next.js App Router (`output: "standalone"`), tRPC + React Query, Drizzle on
 
 - `ci.yaml` → reusable `Rutger505-Org/kubernetes-infrastructure/.github/workflows/deployments.yaml@main` (Docker build/push, OpenTofu in `deploy/`, Tailscale into K3s). No local tofu/kubectl/docker needed.
 - **PR** opened/synced → preview at `https://pr-<N>.<BASE_DOMAIN>` (stable across pushes); closing destroys it.
-- **Push to main** → production at `<BASE_DOMAIN>`, image tagged with the commit sha. No path filters: every merge (also docs-only) redeploys prod. `workflow_dispatch` redeploys prod (e.g. after changing a var/secret).
+- **Push to main** → production at `<BASE_DOMAIN>`, only after lint and typecheck pass (previews don't wait for them), image tagged with the commit sha. No path filters: every merge (also docs-only) redeploys prod. `workflow_dispatch` redeploys prod (e.g. after changing a var/secret).
 - `DEPLOYMENT_` vars/secrets reach the container with the prefix stripped; a secret wins over a variable, also an org secret over a repo variable. Org-level ones are only inherited by **public** repos.
 - Namespaces `<APPLICATION_NAME>-production` / `<APPLICATION_NAME>-pr-<N>`; SQLite on a PVC.
 
 ## Pitfalls
 
-- Deploy succeeds but HTTP 500: usually a missing env var failing zod validation in `src/env.ts`; check pod logs.
+- Deploy times out on the Deployment (`/api/health` never ready): usually a missing env var failing zod validation in `src/env.ts`; check pod logs. The previous pod keeps serving.
 - `NEXT_PUBLIC_*` vars are inlined at build time; `DEPLOYMENT_` vars only exist at runtime, so they can't set them (set them in the Dockerfile builder stage).
 - Auth POST fails with "Invalid origin" behind the ingress (TLS ends there): karaoke-type fixed it with `BETTER_AUTH_URL=https://<hostname>` in its `deploy/main.tf`; not in the template.
 - `src/server/discord.ts` is `"use server"` and imported by client code, so anyone can post to the webhook through it; karaoke-type made it server-only.
