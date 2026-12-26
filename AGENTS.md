@@ -28,10 +28,10 @@ Bun, Next.js App Router (`output: "standalone"`), tRPC + React Query, Drizzle on
 - `src/trpc/server.ts`: `api` + `HydrateClient` for server components. `src/trpc/react.tsx`: client `api`, `TRPCReactProvider`, `RouterInputs`/`RouterOutputs`. `src/trpc/query-client.ts`: 30 s staleTime, query/mutation errors → `sendDiscordMessage`.
 - `src/server/auth.ts`: `auth` (email+password, magic link with `disableSignUp`), mail over nodemailer with `secure: true` (port 465). `src/client/auth.ts`: `signIn`, `signUp`, `signOut`, `useSession`.
 - `src/server/discord.ts` `sendDiscordMessage`: webhook on `DISCORD_WEBHOOK_URL`.
-- `src/app/`: `layout.tsx`, `page.tsx` (demo), `sign-in/`, `sign-up/`, `_components/`; API routes `api/auth/[...all]`, `api/trpc/[trpc]`, `api/health` (readiness probe: env + database).
+- `src/app/`: `layout.tsx`, `page.tsx` (demo), `sign-in/`, `sign-up/`, `_components/`; API routes `api/auth/[...all]`, `api/trpc/[trpc]`.
 - `src/components/ui/`: shadcn components; theme tokens in `src/app/globals.css` (no `tailwind.config`).
 - `Dockerfile`: builder + production stage; the latter pins its own `drizzle-kit`/`drizzle-orm`/`@libsql/client` for the migration.
-- `deploy/main.tf`: namespace, ConfigMap + Secret (hash annotations force a restart), migrate init container, Deployment, PVC, Service, Ingress, cert, noindex middleware on previews. Inputs `deploy/variables.tf`.
+- `deploy/main.tf`: namespace, ConfigMap + Secret (hash annotations force a restart), migrate init container, Deployment (readiness probe on `src/app/api/health`: env + database), PVC, Service, Ingress, cert, noindex middleware on previews. Inputs `deploy/variables.tf`.
 - `.github/workflows/`: `ci.yaml` (checks + deploy), `code-quality.yaml` (lint, typecheck).
 
 ## Data flow
