@@ -43,8 +43,8 @@ resource "kubernetes_deployment" "app" {
   }
   
   timeouts {
-    create = "1m"
-    update = "1m"
+    create = "5m"
+    update = "5m"
     delete = "1m"
   }
 
@@ -113,6 +113,18 @@ resource "kubernetes_deployment" "app" {
 
           port {
             container_port = var.application_port
+          }
+
+          # The rollout (and so the deploy) only succeeds once the app answers;
+          # until then the previous pod keeps serving.
+          readiness_probe {
+            http_get {
+              path = "/api/health"
+              port = var.application_port
+            }
+            period_seconds    = 5
+            timeout_seconds   = 3
+            failure_threshold = 3
           }
 
           env_from {
