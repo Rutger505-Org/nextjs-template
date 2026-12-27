@@ -6,7 +6,8 @@ import {
   publicProcedure,
 } from "@/server/api/trpc";
 import { post } from "@/server/db/schema";
-import { eq } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
+import { and, eq } from "drizzle-orm";
 
 export const postRouter = createTRPCRouter({
   getAll: publicProcedure.query(async ({ ctx }) => {
@@ -29,9 +30,14 @@ export const postRouter = createTRPCRouter({
   update: protectedProcedure
     .input(z.object({ id: z.number(), newName: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      await ctx.db
+      const updated = await ctx.db
         .update(post)
         .set({ name: input.newName })
-        .where(eq(post.id, input.id));
+        .where(
+          and(eq(post.id, input.id), eq(post.createdById, ctx.session.user.id)),
+        )
+        .returning({ id: post.id });
+
+      if (!updated.length) throw new TRPCError({ code: "NOT_FOUND" });
     }),
 });

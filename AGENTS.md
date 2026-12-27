@@ -25,9 +25,9 @@ Bun, Next.js App Router (`output: "standalone"`), tRPC + React Query, Drizzle on
 - `src/server/db/schema.ts`: Better Auth tables (`user`, `session`, `account`, `verification`) + demo `post`; `db/index.ts` `db` over `bun:sqlite`, so the server must run under Bun (`bun --bun next` in the scripts). Migrations `drizzle/`, config `drizzle.config.ts`.
 - `src/server/api/trpc.ts`: `createTRPCContext` ({`db`, `session`, `headers`}), `publicProcedure`, `protectedProcedure`; `timingMiddleware` adds an artificial 100-500 ms delay in dev.
 - `src/server/api/root.ts`: `appRouter`, `createCaller`; routers in `api/routers/` (demo `post.ts`).
-- `src/trpc/server.ts`: `api` + `HydrateClient` for server components. `src/trpc/react.tsx`: client `api`, `TRPCReactProvider`, `RouterInputs`/`RouterOutputs`. `src/trpc/query-client.ts`: 30 s staleTime, query/mutation errors → `sendDiscordMessage`.
+- `src/trpc/server.ts`: `api` + `HydrateClient` for server components. `src/trpc/react.tsx`: client `api`, `TRPCReactProvider`, `RouterInputs`/`RouterOutputs`. `src/trpc/query-client.ts`: 30 s staleTime, query/mutation errors → `reportClientError` (procedure path + error code, never the input).
 - `src/server/auth.ts`: `auth` (email+password, magic link with `disableSignUp`), mail over nodemailer with `secure: true` (port 465). `src/client/auth.ts`: `signIn`, `signUp`, `signOut`, `useSession`.
-- `src/server/discord.ts` `sendDiscordMessage`: webhook on `DISCORD_WEBHOOK_URL`.
+- `src/server/discord.ts` `sendDiscordMessage`: webhook on `DISCORD_WEBHOOK_URL`, server-only. Internal tRPC errors are logged and sent from `api/trpc/[trpc]`. `src/server/report-client-error.ts` `reportClientError`: public server action for browser errors, accepts only known procedure paths and error codes; keep it free of free text.
 - `src/app/`: `layout.tsx`, `page.tsx` (demo), `sign-in/`, `sign-up/`, `_components/`; API routes `api/auth/[...all]`, `api/trpc/[trpc]`.
 - `src/components/ui/`: shadcn components; theme tokens in `src/app/globals.css` (no `tailwind.config`).
 - `Dockerfile`: builder + production stage; the latter pins its own `drizzle-kit`/`drizzle-orm`/`@libsql/client` for the migration.
@@ -73,8 +73,7 @@ Bun, Next.js App Router (`output: "standalone"`), tRPC + React Query, Drizzle on
 
 - Deploy times out on the Deployment (`/api/health` never ready): usually a missing env var failing zod validation in `src/env.ts`; check pod logs. The previous pod keeps serving.
 - `NEXT_PUBLIC_*` vars are inlined at build time; `DEPLOYMENT_` vars only exist at runtime, so they can't set them (set them in the Dockerfile builder stage).
-- Auth POST fails with "Invalid origin" behind the ingress (TLS ends there): karaoke-type fixed it with `BETTER_AUTH_URL=https://<hostname>` in its `deploy/main.tf`; not in the template.
-- `src/server/discord.ts` is `"use server"` and imported by client code, so anyone can post to the webhook through it; karaoke-type made it server-only.
+- Auth POST fails with "Invalid origin" behind the ingress (TLS ends there): needs `BETTER_AUTH_URL=https://<hostname>`, set in `deploy/main.tf`.
 - Prod detection in `deploy/`: `terraform.workspace == "production"` (workspaces `production` / `pr-<N>`), not `certificate_issuer` (all envs use letsencrypt-production).
 - Fresh preview briefly serves Traefik's default cert; retry before debugging TLS.
 - OpenTofu lock stuck: delete the Lease (`deploy/README.md`).

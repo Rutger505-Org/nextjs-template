@@ -1,6 +1,5 @@
 "use client";
 
-import { sendDiscordMessage } from "@/server/discord";
 import { useSession } from "@/client/auth";
 import { api } from "@/trpc/react";
 import { type api as serverApi } from "@/trpc/server";
@@ -28,7 +27,6 @@ export function Post({
       setIsEditing(false);
     } catch (error) {
       console.error("Failed to update post:", error);
-      await sendDiscordMessage("Failed to update post: " + error?.toString());
     }
   };
 
