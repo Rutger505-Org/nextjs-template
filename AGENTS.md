@@ -10,8 +10,8 @@ bun run --silent lint          # eslint, 0 warnings allowed (CI)
 bun run --silent typecheck     # tsc (CI)
 bunx eslint src/app/page.tsx   # one file
 bun db:generate -- --name "<name>"   # migration from schema.ts into drizzle/
-bun db:migrate                 # apply to DATABASE_SQLITE_PATH (default ./data/db.sqlite)
-cp .env.example .env && bun db:migrate && bun dev   # local site
+bun db:migrate                 # apply to DATABASE_URL
+cp .env.example .env && docker compose up -d db && bun db:migrate && bun dev   # local site
 ```
 
 - No tests and no format script. Prettier config exists (organize-imports, tailwindcss plugins).
@@ -19,10 +19,10 @@ cp .env.example .env && bun db:migrate && bun dev   # local site
 
 ## Map
 
-Bun, Next.js App Router (`output: "standalone"`), tRPC + React Query, Drizzle on SQLite, Better Auth, Tailwind v4, shadcn/ui (new-york).
+Bun, Next.js App Router (`output: "standalone"`), tRPC + React Query, Drizzle on PostgreSQL, Better Auth, Tailwind v4, shadcn/ui (new-york).
 
 - `src/env.ts`: t3 env + zod (`server`, `client`). Empty string = undefined; `SKIP_ENV_VALIDATION=1` bypasses it (Docker build).
-- `src/server/db/schema.ts`: Better Auth tables (`user`, `session`, `account`, `verification`) + demo `post`; `db/index.ts` `db` over `bun:sqlite`, so the server must run under Bun (`bun --bun next` in the scripts). Migrations `drizzle/`, config `drizzle.config.ts`.
+- `src/server/db/schema.ts`: Better Auth tables (`user`, `session`, `account`, `verification`) + demo `post`; `db/index.ts` `db` over `postgres` (postgres.js). Migrations `drizzle/`, config `drizzle.config.ts`.
 - `src/server/api/trpc.ts`: `createTRPCContext` ({`db`, `session`, `headers`}), `publicProcedure`, `protectedProcedure`; `timingMiddleware` adds an artificial 100-500 ms delay in dev.
 - `src/server/api/root.ts`: `appRouter`, `createCaller`; routers in `api/routers/` (demo `post.ts`).
 - `src/trpc/server.ts`: `api` + `HydrateClient` for server components. `src/trpc/react.tsx`: client `api`, `TRPCReactProvider`, `RouterInputs`/`RouterOutputs`. `src/trpc/query-client.ts`: 30 s staleTime, query/mutation errors → `reportClientError` (procedure path + error code, never the input).
@@ -30,7 +30,7 @@ Bun, Next.js App Router (`output: "standalone"`), tRPC + React Query, Drizzle on
 - `src/server/discord.ts` `sendDiscordMessage`: webhook on `DISCORD_WEBHOOK_URL`, server-only. Internal tRPC errors are logged and sent from `api/trpc/[trpc]`. `src/server/report-client-error.ts` `reportClientError`: public server action for browser errors, accepts only known procedure paths and error codes; keep it free of free text.
 - `src/app/`: `layout.tsx`, `page.tsx` (demo), `sign-in/`, `sign-up/`, `_components/`; API routes `api/auth/[...all]`, `api/trpc/[trpc]`.
 - `src/components/ui/`: shadcn components; theme tokens in `src/app/globals.css` (no `tailwind.config`).
-- `Dockerfile`: builder + production stage; the latter pins its own `drizzle-kit`/`drizzle-orm`/`@libsql/client` for the migration.
+- `Dockerfile`: builder + production stage; the latter pins its own `drizzle-kit`/`drizzle-orm`/`postgres` for the migration.
 - `deploy/main.tf`: namespace, ConfigMap + Secret (hash annotations force a restart), migrate init container, Deployment (readiness probe on `src/app/api/health`: env + database), PVC, Service, Ingress, cert, noindex middleware on previews. Inputs `deploy/variables.tf`.
 - `.github/workflows/`: `ci.yaml` (checks + deploy), `code-quality.yaml` (lint, typecheck).
 
@@ -67,7 +67,7 @@ Bun, Next.js App Router (`output: "standalone"`), tRPC + React Query, Drizzle on
 - **PR** opened/synced → preview at `https://pr-<N>.<BASE_DOMAIN>` (stable across pushes); closing destroys it.
 - **Push to main** → production at `<BASE_DOMAIN>`, only after lint and typecheck pass (previews don't wait for them), image tagged with the commit sha. No path filters: every merge (also docs-only) redeploys prod. `workflow_dispatch` redeploys prod (e.g. after changing a var/secret).
 - `DEPLOYMENT_` vars/secrets reach the container with the prefix stripped; a secret wins over a variable, also an org secret over a repo variable. Org-level ones are only inherited by **public** repos.
-- Namespaces `<APPLICATION_NAME>-production` / `<APPLICATION_NAME>-pr-<N>`; SQLite on a PVC.
+- Namespaces `<APPLICATION_NAME>-production` / `<APPLICATION_NAME>-pr-<N>`; production database on the LAN PostgreSQL (`DEPLOYMENT_DATABASE_URL` in the environment `production`), previews their own empty one (`deploy/database.tf`).
 
 ## Pitfalls
 
