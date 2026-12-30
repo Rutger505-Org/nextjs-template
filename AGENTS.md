@@ -67,7 +67,7 @@ Bun, Next.js App Router (`output: "standalone"`), tRPC + React Query, Drizzle on
 - **PR** opened/synced → preview at `https://pr-<N>.<BASE_DOMAIN>` (stable across pushes); closing destroys it.
 - **Push to main** → production at `<BASE_DOMAIN>`, only after lint and typecheck pass (previews don't wait for them), image tagged with the commit sha. No path filters: every merge (also docs-only) redeploys prod. `workflow_dispatch` redeploys prod (e.g. after changing a var/secret).
 - `DEPLOYMENT_` vars/secrets reach the container with the prefix stripped; a secret wins over a variable, also an org secret over a repo variable. Org-level ones are only inherited by **public** repos.
-- Namespaces `<APPLICATION_NAME>-production` / `<APPLICATION_NAME>-pr-<N>`; production database on the LAN PostgreSQL (`DEPLOYMENT_DATABASE_URL` in the environment `production`), previews their own empty one (`deploy/database.tf`).
+- Namespaces `<APPLICATION_NAME>-production` / `<APPLICATION_NAME>-pr-<N>`; production database on the PostgreSQL cluster in Kubernetes (`DEPLOYMENT_CLUSTER_DATABASE_URL` in the environment `production`), previews their own empty one (`deploy/database.tf`).
 
 ## Pitfalls
 
